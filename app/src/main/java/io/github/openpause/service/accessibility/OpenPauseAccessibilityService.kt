@@ -84,8 +84,10 @@ class OpenPauseAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (event.packageName?.toString() == applicationContext.packageName) return
+        val eventPackage = event.packageName?.toString()
+        if (eventPackage == applicationContext.packageName) return
 
+        startEarlyIfBlockedAppOpens(eventPackage)
         // The event only says "something changed". It fires for the keyboard, heads-up
         // notifications, dialogs and launch animations too, so the decision is made from the
         // window stack once the burst has settled, never from the event's package.
@@ -101,6 +103,25 @@ class OpenPauseAccessibilityService : AccessibilityService() {
         pendingCheckJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    /**
+     * Waiting for the stack to settle leaves the blocked app visible for a moment before the
+     * countdown covers it. When the event comes from a blocked app and the stack does not show
+     * another app in front, start right away; the settled check that follows still ends the
+     * session if the app turns out not to be in front.
+     */
+    private fun startEarlyIfBlockedAppOpens(packageName: String?) {
+        val rule = enabledRules[packageName] ?: return
+        if (sessionTracker.activeBlockedPackageName == rule.packageName) return
+        if (sessionTracker.isSuppressing(rule.packageName) || isKeyguardLocked()) return
+        val snapshots = windowSnapshots() ?: return
+        // Mid-launch the new window may not be readable yet; only another app in front says no.
+        val top = topApplicationPackage(snapshots, ignoredPackages())
+        if (top != null && top != rule.packageName) return
+        if (sessionTracker.onBlockedPackage(rule.packageName) == ForegroundSessionDecision.StartDelay) {
+            startDelayForRule(rule)
+        }
     }
 
     /** Replaces any pending check, so a burst of events leads to one read of the settled stack. */
