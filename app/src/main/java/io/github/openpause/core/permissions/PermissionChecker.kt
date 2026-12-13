@@ -3,7 +3,6 @@ package io.github.openpause.core.permissions
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -11,7 +10,6 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
-import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import io.github.openpause.service.accessibility.OpenPauseAccessibilityService
@@ -31,13 +29,14 @@ object PermissionChecker {
         accessibilityEnabled = isAccessibilityServiceEnabled(context),
         overlayEnabled = Settings.canDrawOverlays(context),
         usageAccessEnabled = isUsageAccessGranted(context),
-        backgroundUnrestricted = isIgnoringBatteryOptimizations(context) &&
-            (!isXiaomi || autostartReviewed(context)),
+        backgroundUnrestricted = isIgnoringBatteryOptimizations(context),
     )
 
     /**
      * Xiaomi (also Redmi and POCO) force-stops apps it has not been told to leave alone, and
-     * Android switches off the accessibility service of a force-stopped app for good.
+     * Android switches off the accessibility service of a force-stopped app for good. Its own
+     * settings for that (autostart, battery saver) have no API and vary by model, so the
+     * onboarding only describes them.
      */
     val isXiaomi: Boolean = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
 
@@ -49,28 +48,6 @@ object PermissionChecker {
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
         "package:${context.packageName}".toUri(),
     )
-
-    /** Opens Xiaomi's autostart list, or the app's info page (which has the same switch) if that moved. */
-    // ponytail: Xiaomi exposes no API to read the autostart switch, so opening the page counts as done.
-    fun openAutostartSettings(context: Context) {
-        val autostart = Intent().setComponent(
-            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-        )
-        val appInfo = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            "package:${context.packageName}".toUri(),
-        )
-        val opened = listOf(autostart, appInfo).any { runCatching { context.startActivity(it) }.isSuccess }
-        if (opened) setupPrefs(context).edit { putBoolean(KeyAutostartReviewed, true) }
-    }
-
-    private fun autostartReviewed(context: Context): Boolean =
-        setupPrefs(context).getBoolean(KeyAutostartReviewed, false)
-
-    private fun setupPrefs(context: Context) =
-        context.getSharedPreferences("open_pause_setup", Context.MODE_PRIVATE)
-
-    private const val KeyAutostartReviewed = "autostart_reviewed"
 
     fun accessibilitySettingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 

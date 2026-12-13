@@ -44,5 +44,5 @@
     <string name="usage_limit_warning">OpenPause: 1 minute left in %1$s</string>
     <string name="onboarding_background_title">Run in the background</string>
     <string name="onboarding_background_body">Keeps the system from stopping OpenPause after a while in the background, which also switches off its accessibility service.</string>
-    <string name="onboarding_background_body_xiaomi">Keeps the system from stopping OpenPause after a while in the background, which also switches off its accessibility service. On Xiaomi, also turn on Autostart, set Battery saver to No restrictions and lock OpenPause in the recent apps.</string>
+    <string name="onboarding_background_body_xiaomi">Keeps the system from stopping OpenPause after a while in the background, which also switches off its accessibility service. On Xiaomi, also set Battery saver to No restrictions in the app info, lock OpenPause in the recent apps and, if your phone has it, turn on Autostart.</string>
 </resources>

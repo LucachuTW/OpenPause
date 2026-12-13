@@ -109,13 +109,7 @@ fun OnboardingScreen(
                 ),
                 granted = status.backgroundUnrestricted,
                 actionLabel = stringResource(R.string.onboarding_overlay_action),
-                onClick = {
-                    if (!PermissionChecker.isIgnoringBatteryOptimizations(context)) {
-                        openSettings(PermissionChecker.batteryOptimizationIntent(context))
-                    } else {
-                        PermissionChecker.openAutostartSettings(context)
-                    }
-                },
+                onClick = { openSettings(PermissionChecker.batteryOptimizationIntent(context)) },
             )
 
             TextButton(

@@ -40,5 +40,5 @@
     <string name="usage_limit_warning">OpenPause: queda 1 minuto en %1$s</string>
     <string name="onboarding_background_title">Funcionar en segundo plano</string>
     <string name="onboarding_background_body">Evita que el sistema detenga OpenPause tras un rato en segundo plano, lo que también apaga su servicio de accesibilidad.</string>
-    <string name="onboarding_background_body_xiaomi">Evita que el sistema detenga OpenPause tras un rato en segundo plano, lo que también apaga su servicio de accesibilidad. En Xiaomi, activa también el Inicio automático, pon el Ahorro de batería en Sin restricciones y bloquea OpenPause en las apps recientes.</string>
+    <string name="onboarding_background_body_xiaomi">Evita que el sistema detenga OpenPause tras un rato en segundo plano, lo que también apaga su servicio de accesibilidad. En Xiaomi, pon también el Ahorro de batería en Sin restricciones en la información de la app, bloquea OpenPause en las apps recientes y, si tu móvil lo tiene, activa el Inicio automático.</string>
 </resources>
