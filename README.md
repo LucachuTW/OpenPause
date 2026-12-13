@@ -79,6 +79,14 @@ If you see a **"Restricted Settings"** error when granting permissions, do the f
 3. Select **"Allow restricted settings"** (Authenticate if asked).
 4. Go back to OpenPause and grant the Accessibility and Display permissions normally.
 
+### ⚠️ OpenPause stops working after a while (Xiaomi, Redmi, POCO and others)
+Some phones stop background apps on their own, and Android switches off the accessibility service of a stopped app. OpenPause asks to be exempt from battery optimization during setup. On Xiaomi, Redmi and POCO phones also:
+1. Turn on **Autostart** for OpenPause.
+2. Set **Battery saver** to **No restrictions**.
+3. Lock OpenPause in the recent apps (long-press its card), so "clear all" does not stop it.
+
+See [dontkillmyapp.com](https://dontkillmyapp.com) for other brands.
+
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are welcome! 

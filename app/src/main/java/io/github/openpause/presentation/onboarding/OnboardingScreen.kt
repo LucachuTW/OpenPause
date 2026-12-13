@@ -101,6 +101,22 @@ fun OnboardingScreen(
                 actionLabel = stringResource(R.string.onboarding_open_settings),
                 onClick = { openSettings(PermissionChecker.usageAccessSettingsIntent()) },
             )
+            PermissionCard(
+                title = stringResource(R.string.onboarding_background_title),
+                body = stringResource(
+                    if (PermissionChecker.isXiaomi) R.string.onboarding_background_body_xiaomi
+                    else R.string.onboarding_background_body,
+                ),
+                granted = status.backgroundUnrestricted,
+                actionLabel = stringResource(R.string.onboarding_overlay_action),
+                onClick = {
+                    if (!PermissionChecker.isIgnoringBatteryOptimizations(context)) {
+                        openSettings(PermissionChecker.batteryOptimizationIntent(context))
+                    } else {
+                        PermissionChecker.openAutostartSettings(context)
+                    }
+                },
+            )
 
             TextButton(
                 onClick = onStatusRefresh,

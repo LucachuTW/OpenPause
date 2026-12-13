@@ -25,7 +25,7 @@
     <string name="timer_usage_label">Límite de uso</string>
 
     <string name="onboarding_title">Configura OpenPause</string>
-    <string name="onboarding_description">OpenPause necesita tres permisos de Android para detectar las apps seleccionadas, mostrar una cuenta atrás ligera y leer las estadísticas de uso por app.</string>
+    <string name="onboarding_description">OpenPause necesita algunos permisos de Android para detectar las apps seleccionadas, mostrar una cuenta atrás ligera y leer las estadísticas de uso por app.</string>
     <string name="onboarding_open_settings">Abrir ajustes</string>
     <string name="onboarding_accessibility_title">Servicio de accesibilidad</string>
     <string name="onboarding_accessibility_body">Detecta cuándo una app restringida pasa a primer plano. Si ya aparece activado, desactívalo y vuelve a activarlo.</string>
@@ -38,4 +38,7 @@
     <string name="overlay_take_a_breath">Respira antes de abrir esta app.</string>
     <string name="overlay_close_app">Cerrar app</string>
     <string name="usage_limit_warning">OpenPause: queda 1 minuto en %1$s</string>
+    <string name="onboarding_background_title">Funcionar en segundo plano</string>
+    <string name="onboarding_background_body">Evita que el sistema detenga OpenPause tras un rato en segundo plano, lo que también apaga su servicio de accesibilidad.</string>
+    <string name="onboarding_background_body_xiaomi">Evita que el sistema detenga OpenPause tras un rato en segundo plano, lo que también apaga su servicio de accesibilidad. En Xiaomi, activa también el Inicio automático, pon el Ahorro de batería en Sin restricciones y bloquea OpenPause en las apps recientes.</string>
 </resources>
