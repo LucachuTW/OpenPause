@@ -39,6 +39,10 @@ internal class ForegroundSessionTracker {
         suppressedUntilEpochMillis = 0L
     }
 
+    /** Like the check in [onBlockedPackage], but does not use up the suppression. */
+    fun isSuppressing(packageName: String, nowEpochMillis: Long = System.currentTimeMillis()): Boolean =
+        suppressedPackageName == packageName && nowEpochMillis < suppressedUntilEpochMillis
+
     fun endSession() {
         activeBlockedPackageName = null
     }

@@ -135,4 +135,17 @@ class ForegroundSessionTrackerTest {
             tracker.onBlockedPackage("com.instagram.android", nowEpochMillis = 1_000L),
         )
     }
+
+    @Test
+    fun isSuppressingDoesNotConsumeTheSuppression() {
+        val tracker = ForegroundSessionTracker()
+        tracker.suppressForcedCloseEcho("com.whatsapp", nowEpochMillis = 0L, durationMillis = 5_000L)
+
+        assertEquals(true, tracker.isSuppressing("com.whatsapp", nowEpochMillis = 1_000L))
+        assertEquals(false, tracker.isSuppressing("com.whatsapp", nowEpochMillis = 5_000L))
+        assertEquals(
+            ForegroundSessionDecision.IgnoreForcedCloseEcho,
+            tracker.onBlockedPackage("com.whatsapp", nowEpochMillis = 1_000L),
+        )
+    }
 }
