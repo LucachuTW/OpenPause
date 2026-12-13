@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
@@ -16,6 +17,7 @@ import io.github.openpause.domain.model.AppRule
 import io.github.openpause.domain.repository.AppRuleRepository
 import io.github.openpause.service.overlay.CountdownOverlayController
 import io.github.openpause.service.overlay.CountdownResult
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +33,12 @@ class OpenPauseAccessibilityService : AccessibilityService() {
     @Inject lateinit var repository: AppRuleRepository
     @Inject lateinit var overlayController: CountdownOverlayController
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // An uncaught failure in one task would kill the process; Android then restarts the
+    // service with a backoff and gives up after repeated crashes, so blocking stops for good.
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, error -> Log.e(LogTag, "Service task failed", error) },
+    )
     private var enabledRules: Map<String, AppRule> = emptyMap()
     private val sessionTracker = ForegroundSessionTracker()
     private val usageTracker = SessionUsageTracker(UsageCarryOverMillis)
@@ -294,6 +301,7 @@ class OpenPauseAccessibilityService : AccessibilityService() {
             "com.android.documentsui",
             "com.google.android.documentsui",
         )
+        private const val LogTag = "OpenPause"
         private const val SettleMillis = 250L
         private const val ConfirmRetries = 2
         private const val ForcedCloseEchoSuppressionMillis = 5_000L

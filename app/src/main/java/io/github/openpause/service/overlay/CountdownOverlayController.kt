@@ -185,8 +185,10 @@ class CountdownOverlayController @Inject constructor(
     }
 
     private fun removeOverlay(windowManager: WindowManager, view: View) {
+        // The system drops our windows if the service is unbound mid-countdown; removing one
+        // that is already gone throws.
         if (view.parent != null) {
-            windowManager.removeViewImmediate(view)
+            runCatching { windowManager.removeViewImmediate(view) }
         }
     }
 
