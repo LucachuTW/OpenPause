@@ -3,6 +3,7 @@ package io.github.openpause.data.catalog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.openpause.domain.model.InstalledApp
@@ -18,18 +19,16 @@ class PackageManagerAppCatalogRepository @Inject constructor(
         val packageManager = context.packageManager
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
-        val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(launchIntent, PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(launchIntent, 0)
-        }
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        // Closing a blocked app goes to the home screen; a blocked launcher would bring the
+        // countdown straight back, again and again.
+        val launchers = packageManager.activities(homeIntent).mapNotNull { it.activityInfo?.packageName }.toSet()
 
-        resolveInfos
+        packageManager.activities(launchIntent)
             .asSequence()
             .mapNotNull { resolveInfo ->
                 val packageName = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == context.packageName) return@mapNotNull null
+                if (packageName == context.packageName || packageName in launchers) return@mapNotNull null
                 InstalledApp(
                     packageName = packageName,
                     label = resolveInfo.loadLabel(packageManager).toString(),
@@ -39,3 +38,11 @@ class PackageManagerAppCatalogRepository @Inject constructor(
             .toList()
     }
 }
+
+private fun PackageManager.activities(intent: Intent): List<ResolveInfo> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        queryIntentActivities(intent, 0)
+    }

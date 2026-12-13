@@ -29,10 +29,10 @@
     <string name="duration_hours_short" translatable="false">%1$dh</string>
 
     <string name="onboarding_title">Set up OpenPause</string>
-    <string name="onboarding_description">OpenPause needs three Android permissions to detect selected apps, show a lightweight pause overlay, and read per-app usage statistics.</string>
+    <string name="onboarding_description">OpenPause needs a few Android permissions to detect selected apps, show a lightweight pause overlay, and read per-app usage statistics.</string>
     <string name="onboarding_open_settings">Open settings</string>
     <string name="onboarding_accessibility_title">Accessibility service</string>
-    <string name="onboarding_accessibility_body">Detects when a restricted app becomes the foreground window.</string>
+    <string name="onboarding_accessibility_body">Detects when a restricted app becomes the foreground window. If it already shows as on, turn it off and on again.</string>
     <string name="onboarding_overlay_title">Display over other apps</string>
     <string name="onboarding_overlay_body">Shows the countdown directly over the app without launching a blocking Activity.</string>
     <string name="onboarding_overlay_action">Allow overlay</string>
@@ -42,4 +42,7 @@
     <string name="overlay_take_a_breath">Take a breath before opening this app.</string>
     <string name="overlay_close_app">Close app</string>
     <string name="usage_limit_warning">OpenPause: 1 minute left in %1$s</string>
+    <string name="onboarding_background_title">Run in the background</string>
+    <string name="onboarding_background_body">Keeps the system from stopping OpenPause after a while in the background, which also switches off its accessibility service.</string>
+    <string name="onboarding_background_body_xiaomi">Keeps the system from stopping OpenPause after a while in the background, which also switches off its accessibility service. On Xiaomi, also set Battery saver to No restrictions in the app info, lock OpenPause in the recent apps and, if your phone has it, turn on Autostart.</string>
 </resources>

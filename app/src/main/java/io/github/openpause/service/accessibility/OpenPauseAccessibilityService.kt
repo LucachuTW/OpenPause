@@ -6,9 +6,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.openpause.R
@@ -16,6 +19,7 @@ import io.github.openpause.domain.model.AppRule
 import io.github.openpause.domain.repository.AppRuleRepository
 import io.github.openpause.service.overlay.CountdownOverlayController
 import io.github.openpause.service.overlay.CountdownResult
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -31,13 +36,19 @@ class OpenPauseAccessibilityService : AccessibilityService() {
     @Inject lateinit var repository: AppRuleRepository
     @Inject lateinit var overlayController: CountdownOverlayController
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // An uncaught failure in one task would kill the process; Android then restarts the
+    // service with a backoff and gives up after repeated crashes, so blocking stops for good.
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, error -> Log.e(LogTag, "Service task failed", error) },
+    )
     private var enabledRules: Map<String, AppRule> = emptyMap()
     private val sessionTracker = ForegroundSessionTracker()
     private val usageTracker = SessionUsageTracker(UsageCarryOverMillis)
     private var activeDelayJob: Job? = null
     private var activeUsageLimitJob: Job? = null
     private var pendingCheckJob: Job? = null
+    private var earlyStartJob: Job? = null
 
     /** A locked screen ends the session, so unlocking into a blocked app counts as a fresh open. */
     private val screenReceiver = object : BroadcastReceiver() {
@@ -45,6 +56,7 @@ class OpenPauseAccessibilityService : AccessibilityService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     pendingCheckJob?.cancel()
+                    earlyStartJob?.cancel()
                     clearActiveSession()
                 }
                 // With no lock screen USER_PRESENT never arrives, so SCREEN_ON is the unlock;
@@ -101,6 +113,7 @@ class OpenPauseAccessibilityService : AccessibilityService() {
         activeDelayJob?.cancel()
         activeUsageLimitJob?.cancel()
         pendingCheckJob?.cancel()
+        earlyStartJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -112,16 +125,27 @@ class OpenPauseAccessibilityService : AccessibilityService() {
      * session if the app turns out not to be in front.
      */
     private fun startEarlyIfBlockedAppOpens(packageName: String?) {
-        val rule = enabledRules[packageName] ?: return
-        if (sessionTracker.activeBlockedPackageName == rule.packageName) return
-        if (sessionTracker.isSuppressing(rule.packageName) || isKeyguardLocked()) return
-        val snapshots = windowSnapshots() ?: return
-        // Mid-launch the new window may not be readable yet; only another app in front says no.
-        val top = topApplicationPackage(snapshots, ignoredPackages())
-        if (top != null && top != rule.packageName) return
-        if (sessionTracker.onBlockedPackage(rule.packageName) == ForegroundSessionDecision.StartDelay) {
-            startDelayForRule(rule)
+        if (!mayStartEarly(packageName)) return
+        earlyStartJob?.cancel()
+        earlyStartJob = serviceScope.launch {
+            val snapshots = readWindowSnapshots() ?: return@launch
+            // Reading can take a while; the state may have moved on in the meantime.
+            if (!mayStartEarly(packageName)) return@launch
+            val rule = enabledRules[packageName] ?: return@launch
+            // Mid-launch the new window may not be readable yet; only another app in front says no.
+            val top = topApplicationPackage(snapshots, ignoredPackages())
+            if (top != null && top != rule.packageName) return@launch
+            if (sessionTracker.onBlockedPackage(rule.packageName) == ForegroundSessionDecision.StartDelay) {
+                startDelayForRule(rule)
+            }
         }
+    }
+
+    private fun mayStartEarly(packageName: String?): Boolean {
+        val rule = enabledRules[packageName] ?: return false
+        return sessionTracker.activeBlockedPackageName != rule.packageName &&
+            !sessionTracker.isSuppressing(rule.packageName) &&
+            !isKeyguardLocked()
     }
 
     /** Replaces any pending check, so a burst of events leads to one read of the settled stack. */
@@ -132,13 +156,13 @@ class OpenPauseAccessibilityService : AccessibilityService() {
         pendingCheckJob?.cancel()
         pendingCheckJob = serviceScope.launch {
             delay(delayMillis)
-            evaluateForeground(retriesLeft)
+            if (isKeyguardLocked()) return@launch
+            val snapshots = readWindowSnapshots() ?: return@launch
+            evaluateForeground(snapshots, retriesLeft)
         }
     }
 
-    private fun evaluateForeground(retriesLeft: Int) {
-        if (isKeyguardLocked()) return
-        val snapshots = windowSnapshots() ?: return
+    private fun evaluateForeground(snapshots: List<WindowSnapshot>, retriesLeft: Int) {
         val top = topApplicationPackage(snapshots, ignoredPackages())
         if (top == null) {
             // Mid-transition every app window can briefly report no content.
@@ -177,16 +201,32 @@ class OpenPauseAccessibilityService : AccessibilityService() {
         scheduleForegroundCheck(SettleMillis shl attempt, retriesLeft - 1)
     }
 
-    private fun windowSnapshots(): List<WindowSnapshot>? = runCatching {
-        windows.map {
-            WindowSnapshot(
-                type = it.type,
-                layer = it.layer,
-                packageName = it.root?.packageName?.toString(),
-                pictureInPicture = it.isInPictureInPictureMode,
-            )
-        }
-    }.getOrNull()
+    /**
+     * Reading a window's root is a blocking call into that app's UI thread, which waits up to
+     * 5 s when the app is busy. The main thread also runs the full-screen countdown, which sits
+     * above the lock screen and "app not responding" dialogs, so a stalled main thread would
+     * leave the phone looking frozen. Reads run one at a time on a background thread instead.
+     */
+    private suspend fun readWindowSnapshots(): List<WindowSnapshot>? = withContext(WindowReader) {
+        runCatching {
+            windows.map {
+                WindowSnapshot(
+                    type = it.type,
+                    layer = it.layer,
+                    packageName = it.applicationPackageName(),
+                    pictureInPicture = it.isInPictureInPictureMode,
+                )
+            }
+        }.getOrNull()
+    }
+
+    /** Only application windows are ever matched by package, so the rest are not queried; nor
+     *  are the up to 50 nodes [AccessibilityWindowInfo.getRoot] prefetches by default. */
+    private fun AccessibilityWindowInfo.applicationPackageName(): String? {
+        if (type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
+        val root = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) getRoot(0) else root
+        return root?.packageName?.toString()
+    }
 
     /** Packages that are never "the app the user switched to": our own windows, System UI, the
      *  keyboard, and system screens an app opens on its own behalf (share sheet, permission
@@ -283,6 +323,7 @@ class OpenPauseAccessibilityService : AccessibilityService() {
     }
 
     private companion object {
+        private val WindowReader = Dispatchers.Default.limitedParallelism(1)
         private val SystemHelperPackages = setOf(
             "android", // resolver / share sheet up to Android 13
             "com.android.intentresolver", // share sheet on Android 14+
@@ -294,6 +335,7 @@ class OpenPauseAccessibilityService : AccessibilityService() {
             "com.android.documentsui",
             "com.google.android.documentsui",
         )
+        private const val LogTag = "OpenPause"
         private const val SettleMillis = 250L
         private const val ConfirmRetries = 2
         private const val ForcedCloseEchoSuppressionMillis = 5_000L

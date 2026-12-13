@@ -1,12 +1,15 @@
 package io.github.openpause.core.permissions
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.app.AppOpsManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import io.github.openpause.service.accessibility.OpenPauseAccessibilityService
@@ -15,8 +18,10 @@ data class RequiredPermissionStatus(
     val accessibilityEnabled: Boolean,
     val overlayEnabled: Boolean,
     val usageAccessEnabled: Boolean,
+    val backgroundUnrestricted: Boolean,
 ) {
-    val allGranted: Boolean = accessibilityEnabled && overlayEnabled && usageAccessEnabled
+    val allGranted: Boolean =
+        accessibilityEnabled && overlayEnabled && usageAccessEnabled && backgroundUnrestricted
 }
 
 object PermissionChecker {
@@ -24,6 +29,24 @@ object PermissionChecker {
         accessibilityEnabled = isAccessibilityServiceEnabled(context),
         overlayEnabled = Settings.canDrawOverlays(context),
         usageAccessEnabled = isUsageAccessGranted(context),
+        backgroundUnrestricted = isIgnoringBatteryOptimizations(context),
+    )
+
+    /**
+     * Xiaomi (also Redmi and POCO) force-stops apps it has not been told to leave alone, and
+     * Android switches off the accessibility service of a force-stopped app for good. Its own
+     * settings for that (autostart, battery saver) have no API and vary by model, so the
+     * onboarding only describes them.
+     */
+    val isXiaomi: Boolean = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean =
+        context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+    @SuppressLint("BatteryLife") // Sideloaded, not on Google Play; see the manifest.
+    fun batteryOptimizationIntent(context: Context): Intent = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        "package:${context.packageName}".toUri(),
     )
 
     fun accessibilitySettingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -37,17 +60,19 @@ object PermissionChecker {
 
     fun systemSettingsIntent(): Intent = Intent(Settings.ACTION_SETTINGS)
 
+    /**
+     * Whether Android has the service connected, not just switched on: the switch in Settings
+     * stays on after the service crashed and was not restarted, while nothing is blocked.
+     * The enabled list only holds services the system is bound to.
+     */
     private fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val expected = ComponentName(context, OpenPauseAccessibilityService::class.java)
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-
-        return enabledServices
-            .split(':')
-            .mapNotNull(ComponentName::unflattenFromString)
-            .any { it == expected }
+        val manager = context.getSystemService<AccessibilityManager>() ?: return false
+        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any {
+                val service = it.resolveInfo.serviceInfo
+                service.packageName == context.packageName &&
+                    service.name == OpenPauseAccessibilityService::class.java.name
+            }
     }
 
     private fun isUsageAccessGranted(context: Context): Boolean {
