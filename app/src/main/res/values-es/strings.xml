@@ -28,7 +28,7 @@
     <string name="onboarding_description">OpenPause necesita tres permisos de Android para detectar las apps seleccionadas, mostrar una cuenta atrás ligera y leer las estadísticas de uso por app.</string>
     <string name="onboarding_open_settings">Abrir ajustes</string>
     <string name="onboarding_accessibility_title">Servicio de accesibilidad</string>
-    <string name="onboarding_accessibility_body">Detecta cuándo una app restringida pasa a primer plano.</string>
+    <string name="onboarding_accessibility_body">Detecta cuándo una app restringida pasa a primer plano. Si ya aparece activado, desactívalo y vuelve a activarlo.</string>
     <string name="onboarding_overlay_title">Mostrar sobre otras apps</string>
     <string name="onboarding_overlay_body">Muestra la cuenta atrás directamente sobre la app, sin abrir una pantalla de bloqueo.</string>
     <string name="onboarding_overlay_action">Permitir</string>

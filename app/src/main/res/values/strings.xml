@@ -32,7 +32,7 @@
     <string name="onboarding_description">OpenPause needs three Android permissions to detect selected apps, show a lightweight pause overlay, and read per-app usage statistics.</string>
     <string name="onboarding_open_settings">Open settings</string>
     <string name="onboarding_accessibility_title">Accessibility service</string>
-    <string name="onboarding_accessibility_body">Detects when a restricted app becomes the foreground window.</string>
+    <string name="onboarding_accessibility_body">Detects when a restricted app becomes the foreground window. If it already shows as on, turn it off and on again.</string>
     <string name="onboarding_overlay_title">Display over other apps</string>
     <string name="onboarding_overlay_body">Shows the countdown directly over the app without launching a blocking Activity.</string>
     <string name="onboarding_overlay_action">Allow overlay</string>
