@@ -404,6 +404,9 @@ internal fun formatUsageDuration(millis: Long): String {
 // Rows reload their icon every time they scroll back in; caching avoids the placeholder flash.
 private val iconCache = LruCache<String, ImageBitmap>(128)
 
+/** The accessibility service keeps this process alive for hours after the UI closes. */
+internal fun clearIconCache() = iconCache.evictAll()
+
 @Composable
 private fun InstalledAppIcon(
     packageName: String,
